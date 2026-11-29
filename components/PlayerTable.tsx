@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Player } from "./Types";
 
@@ -10,15 +11,29 @@ interface PlayerTableProps {
 
 // Shared classes so every header/cell stays consistent
 const TH_BASE =
-  "group cursor-default relative text-md md:text-2xl text-grey2 px-4 py-2 bg-grey3 border border-grey2 text-center";
+  "group cursor-pointer relative text-md md:text-2xl text-grey2 px-4 py-2 bg-grey3 border border-grey2 text-center";
+// Tooltips work with hover (desktop) and tap-to-toggle (touch). On mobile they
+// render below the header and wrap — above the header gets clipped by the
+// horizontal scroll container — while desktop keeps the single-line tooltip
+// above the column, unchanged.
 const TH_TOOLTIP =
-  "invisible group-hover:visible absolute bg-black text-white text-sm p-2 rounded-lg -top-12 left-1/2 transform -translate-x-1/2 whitespace-nowrap z-20";
+  "absolute z-20 bg-black text-white text-xs md:text-sm p-2 rounded-lg top-full mt-2 md:-top-12 md:mt-0 w-max max-w-[16rem] md:max-w-none whitespace-normal md:whitespace-nowrap";
+
+// Mobile-only horizontal alignment so tooltips anchored at the table edges
+// aren't clipped by the viewport; desktop tooltips stay centred on the column.
+const TOOLTIP_ALIGN: Record<"left" | "center" | "right", string> = {
+  left: "left-0 translate-x-0 md:left-1/2 md:-translate-x-1/2",
+  center: "left-1/2 -translate-x-1/2",
+  right: "right-0 translate-x-0 md:right-auto md:left-1/2 md:-translate-x-1/2",
+};
 
 type StatColumn = {
   label: string;
   /** Shown only in advanced mode when true; columns without it show in simple mode too */
   advancedOnly?: boolean;
   tooltip: string;
+  /** Mobile-only tooltip alignment; use for columns at the table edges */
+  tooltipAlign?: keyof typeof TOOLTIP_ALIGN;
   render: (player: Player) => ReactNode;
 };
 
@@ -127,6 +142,7 @@ const STAT_COLUMNS: StatColumn[] = [
     label: "Opp GP",
     advancedOnly: true,
     tooltip: "Games played this season by the opposing goalie",
+    tooltipAlign: "right",
     render: (player) =>
       player.opp_goalie_games_played != null
         ? String(player.opp_goalie_games_played)
@@ -135,6 +151,30 @@ const STAT_COLUMNS: StatColumn[] = [
 ];
 
 export function PlayerTable({ players, title, advanced = false }: PlayerTableProps) {
+  // Tooltip pinned open by a tap; hover-only visibility is handled by CSS.
+  const [openTooltip, setOpenTooltip] = useState<string | null>(null);
+
+  const toggleTooltip = (id: string) =>
+    setOpenTooltip((current) => (current === id ? null : id));
+
+  // Close a pinned tooltip when tapping anywhere else or pressing Escape.
+  useEffect(() => {
+    if (!openTooltip) return;
+    const close = () => setOpenTooltip(null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenTooltip(null);
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openTooltip]);
+
+  const tooltipVisibility = (id: string) =>
+    openTooltip === id ? "visible" : "invisible group-hover:visible";
+
   if (!players || players.length === 0) {
     return <div>No players found</div>;
   }
@@ -149,21 +189,50 @@ export function PlayerTable({ players, title, advanced = false }: PlayerTablePro
         <table className="min-w-full table-auto border-spacing-0 border-separate">
           <thead>
             <tr>
-              <th className="cursor-default sticky left-0 z-10 bg-grey3 text-md md:text-2xl text-grey2 w-1/5 md:px-4 md:py-2 border border-grey2 group">
-                Name
-                <span className={TH_TOOLTIP}>Player Name</span>
+              <th
+                className="cursor-pointer sticky left-0 z-10 bg-grey3 text-md md:text-2xl text-grey2 w-1/5 md:px-4 md:py-2 border border-grey2 group"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleTooltip("Name");
+                }}
+              >
+                <button type="button" aria-expanded={openTooltip === "Name"} className="cursor-pointer">
+                  Name
+                </button>
+                <span className={`${TH_TOOLTIP} ${TOOLTIP_ALIGN.left} ${tooltipVisibility("Name")}`}>Player Name</span>
               </th>
-              <th className="group cursor-default text-md md:text-2xl text-grey2 px-4 py-2 bg-grey3 border border-grey2 text-center relative">
-                %
-                <span className={TH_TOOLTIP}>
+              <th
+                className="group cursor-pointer text-md md:text-2xl text-grey2 px-4 py-2 bg-grey3 border border-grey2 text-center relative"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleTooltip("%");
+                }}
+              >
+                <button type="button" aria-expanded={openTooltip === "%"} className="cursor-pointer">
+                  %
+                </button>
+                <span className={`${TH_TOOLTIP} ${TOOLTIP_ALIGN.left} ${tooltipVisibility("%")}`}>
                   SmartScore: the player&apos;s probability of scoring a goal in today&apos;s game
                   {advanced ? ", based on all the factors to the right" : ", based on the player's underlying performance factors"}
                 </span>
               </th>
               {visibleColumns.map((column) => (
-                <th key={column.label} className={TH_BASE}>
-                  {column.label}
-                  <span className={TH_TOOLTIP}>{column.tooltip}</span>
+                <th
+                  key={column.label}
+                  className={TH_BASE}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleTooltip(column.label);
+                  }}
+                >
+                  <button type="button" aria-expanded={openTooltip === column.label} className="cursor-pointer">
+                    {column.label}
+                  </button>
+                  <span
+                    className={`${TH_TOOLTIP} ${TOOLTIP_ALIGN[column.tooltipAlign ?? "center"]} ${tooltipVisibility(column.label)}`}
+                  >
+                    {column.tooltip}
+                  </span>
                 </th>
               ))}
             </tr>
@@ -184,8 +253,19 @@ export function PlayerTable({ players, title, advanced = false }: PlayerTablePro
                     </a>
                     {player.injury_status === 'INJURED' && (
                       <span className="relative inline-block ml-2 mr-1 group">
-                        <span className={`font-bold text-xl ${player.injury_desc === 'Day-To-Day' ? 'text-yellow-500' : 'text-red-500'}`}>⚠</span>
-                        <span className={`invisible group-hover:visible absolute text-white text-s py-1 px-2 rounded -top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap z-50 ${player.injury_desc === 'Day-To-Day' ? 'bg-yellow-600' : 'bg-red-500'}`}>
+                        <button
+                          type="button"
+                          aria-label="Injury status"
+                          aria-expanded={openTooltip === `injury-${player.id}`}
+                          className={`cursor-pointer align-middle font-bold text-xl ${player.injury_desc === 'Day-To-Day' ? 'text-yellow-500' : 'text-red-500'}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleTooltip(`injury-${player.id}`);
+                          }}
+                        >
+                          ⚠
+                        </button>
+                        <span className={`absolute text-white text-s py-1 px-2 rounded top-full mt-1 md:-top-8 md:mt-0 left-0 translate-x-0 md:left-1/2 md:-translate-x-1/2 whitespace-normal md:whitespace-nowrap z-50 ${player.injury_desc === 'Day-To-Day' ? 'bg-yellow-600' : 'bg-red-500'} ${tooltipVisibility(`injury-${player.id}`)}`}>
                           {player.injury_desc}
                         </span>
                       </span>
