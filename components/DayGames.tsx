@@ -2,21 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { supabase } from "@/lib/supabase";
 
-interface DayGame {
-  id: number;
-  startTimeUTC: string;
-  awayAbbrev: string;
-  awayLogo: string;
-  homeAbbrev: string;
-  homeLogo: string;
+// One row of the Schedule-{prod|dev} table the backend pipeline publishes
+// each run (smartscore/utility.py put_schedule in the SmartScore repo).
+interface ScheduleGame {
+  game_id: number;
+  start_time_utc: string;
+  home_abbr: string;
+  away_abbr: string;
+}
+
+// The site's "day" follows the backend pipeline, which runs on
+// America/Toronto local time (en-CA formats as YYYY-MM-DD).
+function getTorontoDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 // How often the "has this game started yet?" check refreshes while the page is open.
 const STARTED_REFRESH_MS = 30_000;
 
 export function DayGames() {
-  const [games, setGames] = useState<DayGame[]>([]);
+  const [games, setGames] = useState<ScheduleGame[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const { theme } = useTheme();
   const isDarkMode = theme === "dark";
@@ -24,10 +36,17 @@ export function DayGames() {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch("/api/schedule");
-        if (!res.ok) return;
-        const data = await res.json();
-        setGames(data.games || []);
+        const table = process.env.NODE_ENV === "production" ? "Schedule-prod" : "Schedule-dev";
+        const { data, error } = await supabase
+          .from(table)
+          .select("*")
+          .eq("date", getTorontoDate())
+          .order("start_time_utc");
+        if (error) {
+          console.error("Error fetching schedule:", error);
+          return;
+        }
+        setGames((data as ScheduleGame[]) || []);
       } catch (error) {
         console.error("Error fetching schedule:", error);
       }
@@ -35,7 +54,7 @@ export function DayGames() {
     load();
   }, []);
 
-  // Re-check "started" periodically so cards blur/unblur without a page reload.
+  // Re-check "started" periodically so cards dim/undim without a page reload.
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), STARTED_REFRESH_MS);
     return () => clearInterval(interval);
@@ -43,36 +62,39 @@ export function DayGames() {
 
   if (games.length === 0) return null;
 
-  // Dark theme uses the dark variant of the NHL logos for contrast.
-  const logoSrc = (logo: string) => (isDarkMode ? logo.replace("light", "dark") : logo);
+  // Logos come straight from NHL's static asset CDN using the abbreviation
+  // the schedule table stores - no API call involved. Dark theme uses the
+  // dark variant for contrast.
+  const logoSrc = (abbr: string) =>
+    `https://assets.nhle.com/logos/nhl/svg/${abbr.toLowerCase()}_${isDarkMode ? "dark" : "light"}.svg`;
 
   return (
     <div className="flex flex-col items-center mt-8 px-4">
       <h2 className="text-lg md:text-xl font-bold text-primary">Today&apos;s Games</h2>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-3 w-full max-w-3xl">
         {games.map((game) => {
-          const started = new Date(game.startTimeUTC).getTime() <= now;
-          const time = new Date(game.startTimeUTC).toLocaleTimeString([], {
+          const started = new Date(game.start_time_utc).getTime() <= now;
+          const time = new Date(game.start_time_utc).toLocaleTimeString([], {
             hour: "numeric",
             minute: "2-digit",
           });
           return (
             <div
-              key={game.id}
+              key={game.game_id}
               className={`flex flex-col items-center justify-center rounded-md p-2 gap-0.5 ${started ? "bg-grey4 opacity-50" : "bg-grey5"}`}
             >
               {/* Started games are just dimmed so they stay readable */}
               <div className="flex items-center gap-1.5">
                 <img
-                  src={logoSrc(game.awayLogo)}
-                  alt={game.awayAbbrev}
+                  src={logoSrc(game.away_abbr)}
+                  alt={game.away_abbr}
                   className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
                   loading="lazy"
                 />
                 <span className="text-[10px] sm:text-xs text-grey2 font-medium">vs</span>
                 <img
-                  src={logoSrc(game.homeLogo)}
-                  alt={game.homeAbbrev}
+                  src={logoSrc(game.home_abbr)}
+                  alt={game.home_abbr}
                   className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
                   loading="lazy"
                 />
