@@ -9,6 +9,7 @@ import { Pie } from "react-chartjs-2";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { useTheme } from "next-themes";
 import { HistoryBar, HISTORY_SLOTS } from "@/components/HistoryBar";
+import { DayGames } from "@/components/DayGames";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 
@@ -338,6 +339,10 @@ export default function PlayerTables() {
               </div>
             </>
           )}
+
+          {/* Today's games: logo vs logo with game time; started games are dimmed.
+              Shown whenever there's a slate, even after picks clear for the day. */}
+          {sortedPlayers.all.length > 0 && <DayGames />}
 
           {sortedPlayers.all.length === 0 ? (
             <div className="flex justify-center items-center px-4 text-center">
