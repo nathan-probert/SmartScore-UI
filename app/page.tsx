@@ -9,6 +9,7 @@ import { Pie } from "react-chartjs-2";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { useTheme } from "next-themes";
 import { HistoryBar, HISTORY_SLOTS } from "@/components/HistoryBar";
+import { DayGames } from "@/components/DayGames";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 
@@ -281,6 +282,9 @@ export default function PlayerTables() {
           NHL Goal Predictions, ranked daily.
         </p>
       </div>
+
+      {/* Today's games: logo vs logo with game time; started games are blurred */}
+      <DayGames />
 
       {/* Season stat is primary and centered (optional via SHOW_THIS_SEASONS_STATS). All-Time is optional via SHOW_ALL_TIME_STATS. */}
       {(SHOW_THIS_SEASONS_STATS || SHOW_ALL_TIME_STATS) && (
