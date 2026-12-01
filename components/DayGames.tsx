@@ -48,8 +48,8 @@ export function DayGames() {
 
   return (
     <div className="flex flex-col items-center mt-8 px-4">
-      <h2 className="text-xl md:text-2xl font-bold text-primary">Today&apos;s Games</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4 w-full max-w-4xl">
+      <h2 className="text-lg md:text-xl font-bold text-primary">Today&apos;s Games</h2>
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-3 w-full max-w-3xl">
         {games.map((game) => {
           const started = new Date(game.startTimeUTC).getTime() <= now;
           const time = new Date(game.startTimeUTC).toLocaleTimeString([], {
@@ -59,30 +59,25 @@ export function DayGames() {
           return (
             <div
               key={game.id}
-              className="flex flex-col items-center justify-center bg-grey5 rounded-lg p-3 gap-1"
+              className={`flex flex-col items-center justify-center rounded-md p-2 gap-0.5 ${started ? "bg-grey4 opacity-50" : "bg-grey5"}`}
             >
-              {/* Started games are blurred out with a simple time check */}
-              <div
-                className={`flex items-center gap-2 ${started ? "blur-sm opacity-60" : ""}`}
-                aria-hidden={started}
-              >
+              {/* Started games are just dimmed so they stay readable */}
+              <div className="flex items-center gap-1.5">
                 <img
                   src={logoSrc(game.awayLogo)}
                   alt={game.awayAbbrev}
-                  className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
+                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
                   loading="lazy"
                 />
-                <span className="text-xs sm:text-sm text-grey2 font-medium">vs</span>
+                <span className="text-[10px] sm:text-xs text-grey2 font-medium">vs</span>
                 <img
                   src={logoSrc(game.homeLogo)}
                   alt={game.homeAbbrev}
-                  className="w-10 h-10 sm:w-12 sm:h-12 object-contain"
+                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain"
                   loading="lazy"
                 />
               </div>
-              <span
-                className={`text-sm sm:text-base text-grey2 font-medium ${started ? "blur-sm opacity-60" : ""}`}
-              >
+              <span className="text-xs sm:text-sm text-grey2 font-medium">
                 {time}
               </span>
             </div>
