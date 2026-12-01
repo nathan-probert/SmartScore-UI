@@ -283,9 +283,6 @@ export default function PlayerTables() {
         </p>
       </div>
 
-      {/* Today's games: logo vs logo with game time; started games are blurred */}
-      <DayGames />
-
       {/* Season stat is primary and centered (optional via SHOW_THIS_SEASONS_STATS). All-Time is optional via SHOW_ALL_TIME_STATS. */}
       {(SHOW_THIS_SEASONS_STATS || SHOW_ALL_TIME_STATS) && (
         <div className="w-full mt-6 md:mt-4 px-4 md:px-10 flex flex-col md:flex-row items-center justify-center gap-4 md:gap-16" style={{ minHeight: '70px' }}>
@@ -340,6 +337,8 @@ export default function PlayerTables() {
                 player3={sortedPlayers.tims3.find(p => p.injury_status !== 'INJURED') || sortedPlayers.tims3[0]}
                 title="Top Picks"
               />
+              {/* Today's games: logo vs logo with game time; started games are dimmed */}
+              <DayGames />
               <div className="flex flex-col items-center mb-8">
                 <div className="w-full md:w-1/3" style={{ height: '300px', position: 'relative' }}>
                   <Pie data={chartData} options={chartOptions} />
