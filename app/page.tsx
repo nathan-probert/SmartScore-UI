@@ -321,6 +321,10 @@ export default function PlayerTables() {
             </>
           )}
 
+          {/* Today's games: logo vs logo with game time; started games are dimmed.
+              Shown whenever there's a slate, even after picks clear for the day. */}
+          {sortedPlayers.all.length > 0 && <DayGames />}
+
           {sortedPlayers.all.length === 0 ? (
             <div className="flex justify-center items-center px-4 text-center">
               <p className="text-2xl md:text-5xl font-bold mt-10 mb-10">No games today, check back tomorrow!</p>
@@ -337,8 +341,6 @@ export default function PlayerTables() {
                 player3={sortedPlayers.tims3.find(p => p.injury_status !== 'INJURED') || sortedPlayers.tims3[0]}
                 title="Top Picks"
               />
-              {/* Today's games: logo vs logo with game time; started games are dimmed */}
-              <DayGames />
               <div className="flex flex-col items-center mb-8">
                 <div className="w-full md:w-1/3" style={{ height: '300px', position: 'relative' }}>
                   <Pie data={chartData} options={chartOptions} />
