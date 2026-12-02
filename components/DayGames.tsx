@@ -64,9 +64,12 @@ export function DayGames() {
 
   // Logos come straight from NHL's static asset CDN using the abbreviation
   // the schedule table stores - no API call involved. Dark theme uses the
-  // dark variant for contrast.
+  // dark variant for contrast. The CDN serves UPPERCASE codes only
+  // ({TEAM}_light.svg / {TEAM}_dark.svg): lowercase requests 404 (every
+  // code checked returns 200 uppercase, 404 lowercase), so the abbreviation
+  // is uppercased here rather than trusted as-is.
   const logoSrc = (abbr: string) =>
-    `https://assets.nhle.com/logos/nhl/svg/${abbr.toLowerCase()}_${isDarkMode ? "dark" : "light"}.svg`;
+    `https://assets.nhle.com/logos/nhl/svg/${abbr.toUpperCase()}_${isDarkMode ? "dark" : "light"}.svg`;
 
   return (
     <div className="flex flex-col items-center mt-8 px-4">
