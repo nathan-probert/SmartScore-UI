@@ -7,10 +7,23 @@ import { supabase } from "@/lib/supabase";
 // One row of the Schedule-{prod|dev} table the backend pipeline publishes
 // each run (smartscore/utility.py put_schedule in the SmartScore repo).
 interface ScheduleGame {
+  date: string;
   game_id: number;
   start_time_utc: string;
   home_abbr: string;
   away_abbr: string;
+}
+
+// NHL's gamecenter page for a game, e.g.
+// https://www.nhl.com/gamecenter/cgy-vs-det/2026/12/01/2026020436 --
+// the lowercase team abbreviations, the game date, and the NHL game id
+// the schedule row already carries. The same URL works before and after
+// puck drop: nhl.com renders the pregame page until the game starts.
+function gamecenterUrl(game: ScheduleGame): string {
+  const away = game.away_abbr.toLowerCase();
+  const home = game.home_abbr.toLowerCase();
+  const date = game.date.replaceAll("-", "/");
+  return `https://www.nhl.com/gamecenter/${away}-vs-${home}/${date}/${game.game_id}`;
 }
 
 // The site's "day" follows the backend pipeline, which runs on
@@ -82,11 +95,16 @@ export function DayGames() {
             minute: "2-digit",
           });
           return (
-            <div
+            <a
               key={game.game_id}
-              className={`flex flex-col items-center justify-center rounded-md p-2 gap-0.5 ${started ? "bg-grey4 opacity-50" : "bg-grey5"}`}
+              href={gamecenterUrl(game)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${game.away_abbr} at ${game.home_abbr} at ${time}`}
+              className={`flex flex-col items-center justify-center rounded-md p-2 gap-0.5 hover:opacity-80 ${started ? "bg-grey4 opacity-50" : "bg-grey5"}`}
             >
-              {/* Started games are just dimmed so they stay readable */}
+              {/* Started games are dimmed for readability but stay
+                  clickable - nhl.com serves the live/final box score */}
               <div className="flex items-center gap-1.5">
                 <img
                   src={logoSrc(game.away_abbr)}
@@ -105,7 +123,7 @@ export function DayGames() {
               <span className="text-xs sm:text-sm text-grey2 font-medium">
                 {time}
               </span>
-            </div>
+            </a>
           );
         })}
       </div>
