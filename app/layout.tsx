@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Header } from "../components/Header";
+import { PullToRefresh } from "../components/PullToRefresh";
 import { ThemeProvider } from "../components/theme-provider";
 import Providers from "./providers";
 
@@ -69,7 +70,7 @@ export default function RootLayout({
           >
             <div className="w-full sm:w-full md:max-w-[70%] lg:max-w-7xl mx-auto px-4" id="top">
               <Header />
-              {children}
+              <PullToRefresh>{children}</PullToRefresh>
             </div>
           </ThemeProvider>
         </body>
