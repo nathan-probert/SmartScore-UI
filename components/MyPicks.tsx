@@ -179,7 +179,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   if (!locked) {
     if (!hasChoices) return null;
     return (
-      <div className="flex justify-center mt-2 mb-4">
+      <div className="flex justify-center mt-10 mb-4">
         <button
           type="button"
           onClick={() => setModalOpen(true)}
@@ -204,7 +204,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
         : "No goals today";
 
   return (
-    <div className="my-4 max-w-xl mx-auto px-2">
+    <div className="mt-12 mb-4 max-w-xl mx-auto px-2">
       <div className="flex items-baseline justify-between">
         <h2 className="text-2xl md:text-3xl font-bold">My Picks</h2>
         <span className={`text-lg font-semibold ${scoredCount > 0 ? "text-green-600" : "text-grey2"}`}>{summary}</span>
