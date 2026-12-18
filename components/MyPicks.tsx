@@ -17,7 +17,7 @@ import {
   loadLockedPicks,
   pickStatus,
   saveLockedPicks,
-  scoreLine,
+  gameSummary,
 } from "@/lib/lockedPicks";
 
 interface MyPicksProps {
@@ -40,21 +40,6 @@ const STATUS_STYLES: Record<PickStatus["kind"], { badge: string; row: string; la
   out: { badge: "bg-red-700 text-white", row: "border-grey2 opacity-50", label: "No goal" },
   unknown: { badge: "bg-grey4 text-white", row: "border-grey2", label: "—" },
 };
-
-function statusDetail(status: PickStatus): string | null {
-  switch (status.kind) {
-    case "upcoming":
-      return status.start
-        ? new Date(status.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-        : null;
-    case "scored":
-    case "live":
-    case "out":
-      return scoreLine(status.live);
-    default:
-      return null;
-  }
-}
 
 export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   // The page only renders this after its client-side data load, so
@@ -173,6 +158,8 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       defaults={defaults}
       current={locked?.picks}
       schedule={schedule}
+      live={live}
+      now={now}
     />
   );
 
@@ -214,7 +201,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
         {locked.picks.map((pick, i) => {
           const status = statuses[i];
           const style = STATUS_STYLES[status.kind];
-          const detail = statusDetail(status);
+          const detail = gameSummary(pick.team_abbr, schedule, live, now);
           return (
             <li
               key={pick.tims}

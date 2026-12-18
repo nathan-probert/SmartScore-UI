@@ -209,3 +209,28 @@ export function scoreLine(game: LiveGame | undefined): string | null {
   if (game.in_intermission) return `${score} · End ${periodLabel}`;
   return `${score} · ${periodLabel}${game.clock ? ` ${game.clock}` : ""}`;
 }
+
+export function formatStartTime(startUtc: string): string {
+  return new Date(startUtc).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+// One-line game summary for a team: the live score line once the backend has
+// one ("MTL 1 - 2 TOR · P2 08:41", "... · Final"), otherwise the matchup and
+// puck drop time ("CAR @ UTA · 9:00 PM"), or "· Started" once the clock is
+// past puck drop but no score has been written yet.
+export function gameSummary(
+  teamAbbr: string | null | undefined,
+  schedule: ScheduleGame[],
+  live: LiveGame[],
+  now = Date.now(),
+): string | null {
+  const liveGame = findGame(live, teamAbbr ?? null);
+  if (liveGame && !["FUT", "PRE"].includes(liveGame.game_state)) {
+    const line = scoreLine(liveGame);
+    if (line) return line;
+  }
+  const game = findGame(schedule, teamAbbr ?? null);
+  if (!game) return null;
+  const matchup = `${game.away_abbr} @ ${game.home_abbr}`;
+  return hasStarted(game, now) ? `${matchup} · Started` : `${matchup} · ${formatStartTime(game.start_time_utc)}`;
+}
