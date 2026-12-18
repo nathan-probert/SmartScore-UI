@@ -354,7 +354,7 @@ export default function PlayerTables() {
 
           {/* Today's games: logo vs logo with game time; started games are dimmed.
               Shown whenever there's a slate, even after picks clear for the day. */}
-          {sortedPlayers.all.length > 0 && <DayGames />}
+          {sortedPlayers.all.length > 0 && <DayGames players={sortedPlayers.all} />}
 
           {/* Locked-in picks with live scored/alive/out status. Rendered even
               once every game has started, since that's when it matters most. */}
