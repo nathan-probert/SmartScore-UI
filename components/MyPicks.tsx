@@ -129,10 +129,10 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   const refreshedLabel = (() => {
     if (lastRefreshed == null) return "Waiting for first score update";
     const minutes = Math.max(0, Math.floor((now - lastRefreshed) / 60_000));
-    if (minutes < 1) return "Last refreshed just now";
-    if (minutes < 60) return `Last refreshed ${minutes} min ago`;
+    if (minutes < 1) return "Last updated just now";
+    if (minutes < 60) return `Last updated ${minutes} min ago`;
     const hours = Math.floor(minutes / 60);
-    return `Last refreshed ${hours} hr${hours > 1 ? "s" : ""} ago`;
+    return `Last updated ${hours} hr${hours > 1 ? "s" : ""} ago`;
   })();
 
   // Manual refresh feedback: spin while reading (at least briefly, so a fast
