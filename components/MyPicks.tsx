@@ -1,0 +1,233 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTheme } from "next-themes";
+import { Player } from "./Types";
+import { LockInPicksModal } from "./LockInPicksModal";
+import {
+  LiveGame,
+  LockedPick,
+  LockedPicks,
+  PickStatus,
+  ScheduleGame,
+  clearLockedPicks,
+  fetchLiveGames,
+  fetchSchedule,
+  findGame,
+  currentSlateDate,
+  hasStarted,
+  loadLockedPicks,
+  pickStatus,
+  saveLockedPicks,
+  scoreLine,
+} from "@/lib/lockedPicks";
+
+interface MyPicksProps {
+  groups: { 1: Player[]; 2: Player[]; 3: Player[] };
+  defaults: { 1?: Player; 2?: Player; 3?: Player };
+}
+
+// How often live status is re-read while a locked pick's game is on. The
+// backend LiveGames job rewrites the table every 10 minutes; polling every 2
+// means a fresh write shows up within a couple of minutes (each poll is one
+// small Supabase read, no NHL call).
+const LIVE_REFRESH_MS = 120_000;
+
+const STATUS_STYLES: Record<PickStatus["kind"], { badge: string; row: string; label: string }> = {
+  scored: { badge: "bg-green-600 text-white", row: "border-green-600", label: "Scored" },
+  live: { badge: "bg-yellow-500 text-black", row: "border-yellow-500", label: "Live" },
+  upcoming: { badge: "bg-grey4 text-white", row: "border-grey2", label: "Not started" },
+  out: { badge: "bg-red-700 text-white", row: "border-grey2 opacity-50", label: "No goal" },
+  unknown: { badge: "bg-grey4 text-white", row: "border-grey2", label: "—" },
+};
+
+function statusDetail(status: PickStatus): string | null {
+  switch (status.kind) {
+    case "upcoming":
+      return status.start
+        ? new Date(status.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+        : null;
+    case "scored":
+    case "live":
+    case "out":
+      return scoreLine(status.live);
+    default:
+      return null;
+  }
+}
+
+export function MyPicks({ groups, defaults }: MyPicksProps) {
+  // The page only renders this after its client-side data load, so
+  // localStorage is available on first render (no SSR/hydration mismatch).
+  const [locked, setLocked] = useState<LockedPicks | null>(() =>
+    typeof window === "undefined" ? null : loadLockedPicks(),
+  );
+  const [modalOpen, setModalOpen] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleGame[]>([]);
+  const [live, setLive] = useState<LiveGame[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const { theme } = useTheme();
+
+  // The slate these picks belong to: the Picks rows' date, or the saved
+  // lock's date once picks are locked (games can run past midnight).
+  const pickDate = groups[1][0]?.date || groups[2][0]?.date || groups[3][0]?.date;
+  const slateDate = locked?.date || (pickDate ? pickDate.slice(0, 10) : currentSlateDate());
+
+  useEffect(() => {
+    fetchSchedule(slateDate).then(setSchedule);
+  }, [slateDate]);
+
+  const refreshLive = useCallback(
+    () =>
+      fetchLiveGames(slateDate).then((games) => {
+        setLive(games);
+        setNow(Date.now());
+        setLastUpdated(new Date());
+      }),
+    [slateDate],
+  );
+
+  const statuses = useMemo(
+    () => (locked?.picks || []).map((p) => pickStatus(p, schedule, live, now)),
+    [locked, schedule, live, now],
+  );
+
+  // Keep polling while any locked pick can still change: game not over and
+  // not already scored-and-final.
+  const stillActive = statuses.some((s) => s.kind === "live" || s.kind === "upcoming" || (s.kind === "scored" && !s.final));
+  const anyStarted = statuses.some((s) => s.kind !== "upcoming");
+
+  useEffect(() => {
+    if (!locked) return;
+    refreshLive();
+    if (!stillActive) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") refreshLive();
+    }, LIVE_REFRESH_MS);
+    const onVisible = () => document.visibilityState === "visible" && refreshLive();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [locked, stillActive, refreshLive]);
+
+  const handleLock = (picks: LockedPick[]) => {
+    setLocked(saveLockedPicks(picks, slateDate));
+    setModalOpen(false);
+  };
+
+  const handleClear = () => {
+    clearLockedPicks();
+    setLocked(null);
+  };
+
+  // Editing is possible while at least one pick's game hasn't started and the
+  // Picks table still has players to choose from.
+  const hasChoices = groups[1].length > 0 || groups[2].length > 0 || groups[3].length > 0;
+  const canEdit =
+    hasChoices && !!locked && locked.picks.some((p) => !hasStarted(findGame(schedule, p.team_abbr), now));
+
+  const modal = modalOpen && (
+    <LockInPicksModal
+      onClose={() => setModalOpen(false)}
+      onLock={handleLock}
+      groups={groups}
+      defaults={defaults}
+      current={locked?.picks}
+      schedule={schedule}
+    />
+  );
+
+  if (!locked) {
+    if (!hasChoices) return null;
+    return (
+      <div className="flex justify-center mt-2 mb-4">
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="rounded-full bg-primary px-6 py-2 text-lg font-semibold text-white shadow hover:opacity-90"
+        >
+          🔒 Lock in my picks
+        </button>
+        {modal}
+      </div>
+    );
+  }
+
+  const scoredCount = statuses.filter((s) => s.kind === "scored").length;
+  const aliveCount = statuses.filter((s) => s.kind === "live" || s.kind === "upcoming").length;
+  const summary =
+    scoredCount > 0
+      ? `🚨 ${scoredCount} of ${locked.picks.length} scored!`
+      : aliveCount > 0
+        ? anyStarted
+          ? `${aliveCount} still alive`
+          : "Waiting for puck drop"
+        : "No goals today";
+
+  return (
+    <div className="my-4 max-w-xl mx-auto px-2">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-2xl md:text-3xl font-bold">My Picks</h2>
+        <span className={`text-lg font-semibold ${scoredCount > 0 ? "text-green-600" : "text-grey2"}`}>{summary}</span>
+      </div>
+
+      <ul className="mt-3 flex flex-col gap-2">
+        {locked.picks.map((pick, i) => {
+          const status = statuses[i];
+          const style = STATUS_STYLES[status.kind];
+          const detail = statusDetail(status);
+          return (
+            <li
+              key={pick.tims}
+              className={`flex items-center gap-3 rounded-lg border-2 bg-grey5 px-3 py-2 transition-opacity ${style.row}`}
+            >
+              {pick.team_abbr && (
+                <img
+                  src={`https://assets.nhle.com/logos/nhl/svg/${pick.team_abbr}_${theme === "dark" ? "dark" : "light"}.svg`}
+                  alt={pick.team_abbr}
+                  className="w-9 h-9 object-contain"
+                  loading="lazy"
+                />
+              )}
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold truncate">
+                  <span className="text-grey2 mr-1">{pick.tims}.</span>
+                  {pick.name}
+                </div>
+                <div className="text-xs text-grey2 truncate">{detail || pick.team_name}</div>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${style.badge} ${status.kind === "live" ? "animate-pulse" : ""}`}>
+                {status.kind === "scored" && status.goals > 1 ? `Scored ×${status.goals}` : style.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-2 flex items-center justify-between text-xs text-grey2">
+        <span>{lastUpdated && anyStarted ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</span>
+        <span className="flex gap-3">
+          {anyStarted && (
+            <button type="button" className="text-link hover:underline" onClick={refreshLive}>
+              Refresh
+            </button>
+          )}
+          {canEdit && (
+            <button type="button" className="text-link hover:underline" onClick={() => setModalOpen(true)}>
+              Change picks
+            </button>
+          )}
+          {!anyStarted && (
+            <button type="button" className="text-link hover:underline" onClick={handleClear}>
+              Unlock
+            </button>
+          )}
+        </span>
+      </div>
+      {modal}
+    </div>
+  );
+}

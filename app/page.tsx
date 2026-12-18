@@ -10,6 +10,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { useTheme } from "next-themes";
 import { HistoryBar, HISTORY_SLOTS } from "@/components/HistoryBar";
 import { DayGames } from "@/components/DayGames";
+import { MyPicks } from "@/components/MyPicks";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 
@@ -134,6 +135,17 @@ export default function PlayerTables() {
 
     return { all: sortedAllPlayers, tims1, tims2, tims3 };
   }, [rawPlayers]);
+
+  // SmartScore's pick per group: best stat, skipping injured players.
+  const topPicks = useMemo(() => {
+    const pick = (group: Player[]) => group.find((p) => p.injury_status !== 'INJURED') || group[0];
+    return { 1: pick(sortedPlayers.tims1), 2: pick(sortedPlayers.tims2), 3: pick(sortedPlayers.tims3) };
+  }, [sortedPlayers]);
+
+  const pickGroups = useMemo(
+    () => ({ 1: sortedPlayers.tims1, 2: sortedPlayers.tims2, 3: sortedPlayers.tims3 }),
+    [sortedPlayers],
+  );
 
   useEffect(() => {
     const loadPlayers = async () => {
@@ -344,6 +356,10 @@ export default function PlayerTables() {
               Shown whenever there's a slate, even after picks clear for the day. */}
           {sortedPlayers.all.length > 0 && <DayGames />}
 
+          {/* Locked-in picks with live scored/alive/out status. Rendered even
+              once every game has started, since that's when it matters most. */}
+          <MyPicks groups={pickGroups} defaults={topPicks} />
+
           {sortedPlayers.all.length === 0 ? (
             <div className="flex justify-center items-center px-4 text-center">
               <p className="text-2xl md:text-5xl font-bold mt-10 mb-10">No games today, check back tomorrow!</p>
@@ -355,9 +371,9 @@ export default function PlayerTables() {
           ) : (
             <>
               <TopPicks
-                player1={sortedPlayers.tims1.find(p => p.injury_status !== 'INJURED') || sortedPlayers.tims1[0]}
-                player2={sortedPlayers.tims2.find(p => p.injury_status !== 'INJURED') || sortedPlayers.tims2[0]}
-                player3={sortedPlayers.tims3.find(p => p.injury_status !== 'INJURED') || sortedPlayers.tims3[0]}
+                player1={topPicks[1]}
+                player2={topPicks[2]}
+                player3={topPicks[3]}
                 title="Top Picks"
               />
               <div className="flex flex-col items-center mb-8">
