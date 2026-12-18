@@ -244,22 +244,21 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       </ul>
 
       <div className="mt-2 flex items-center justify-between text-xs text-grey2">
-        <span>{anyStarted ? refreshedLabel : ""}</span>
+        <span>{anyStarted ? refreshedLabel : "Live updates start at puck drop"}</span>
         <span className="flex gap-3">
-          {anyStarted && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 text-link hover:underline disabled:opacity-60 disabled:no-underline"
-              onClick={handleManualRefresh}
-              disabled={refreshState === "loading"}
-              aria-live="polite"
-            >
-              <span className={refreshState === "loading" ? "inline-block animate-spin" : "inline-block"} aria-hidden="true">
-                ↻
-              </span>
-              {refreshState === "loading" ? "Refreshing…" : refreshState === "done" ? "Checked" : "Refresh"}
-            </button>
-          )}
+          {/* Always offered once picks are locked, even before puck drop. */}
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-link hover:underline disabled:opacity-60 disabled:no-underline"
+            onClick={handleManualRefresh}
+            disabled={refreshState === "loading"}
+            aria-live="polite"
+          >
+            <span className={refreshState === "loading" ? "inline-block animate-spin" : "inline-block"} aria-hidden="true">
+              ↻
+            </span>
+            {refreshState === "loading" ? "Refreshing…" : refreshState === "done" ? "Checked" : "Refresh"}
+          </button>
           {canEdit && (
             <button type="button" className="text-link hover:underline" onClick={() => setModalOpen(true)}>
               Change picks
