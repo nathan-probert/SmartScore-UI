@@ -358,7 +358,7 @@ export default function PlayerTables() {
 
           {/* Locked-in picks with live scored/alive/out status. Rendered even
               once every game has started, since that's when it matters most. */}
-          <MyPicks groups={pickGroups} defaults={topPicks} />
+          <MyPicks groups={pickGroups} allPlayers={sortedPlayers.all} defaults={topPicks} />
 
           {sortedPlayers.all.length === 0 ? (
             <div className="flex justify-center items-center px-4 text-center">

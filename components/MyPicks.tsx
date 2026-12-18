@@ -13,9 +13,7 @@ import {
   clearLockedPicks,
   fetchLiveGames,
   fetchSchedule,
-  findGame,
   currentSlateDate,
-  hasStarted,
   loadLockedPicks,
   pickStatus,
   saveLockedPicks,
@@ -24,6 +22,8 @@ import {
 
 interface MyPicksProps {
   groups: { 1: Player[]; 2: Player[]; 3: Player[] };
+  // Every player on today's slate (search pool for the lock-in popup)
+  allPlayers: Player[];
   defaults: { 1?: Player; 2?: Player; 3?: Player };
 }
 
@@ -56,7 +56,7 @@ function statusDetail(status: PickStatus): string | null {
   }
 }
 
-export function MyPicks({ groups, defaults }: MyPicksProps) {
+export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   // The page only renders this after its client-side data load, so
   // localStorage is available on first render (no SSR/hydration mismatch).
   const [locked, setLocked] = useState<LockedPicks | null>(() =>
@@ -71,7 +71,7 @@ export function MyPicks({ groups, defaults }: MyPicksProps) {
 
   // The slate these picks belong to: the Picks rows' date, or the saved
   // lock's date once picks are locked (games can run past midnight).
-  const pickDate = groups[1][0]?.date || groups[2][0]?.date || groups[3][0]?.date;
+  const pickDate = allPlayers[0]?.date;
   const slateDate = locked?.date || (pickDate ? pickDate.slice(0, 10) : currentSlateDate());
 
   useEffect(() => {
@@ -123,17 +123,18 @@ export function MyPicks({ groups, defaults }: MyPicksProps) {
     setLocked(null);
   };
 
-  // Editing is possible while at least one pick's game hasn't started and the
-  // Picks table still has players to choose from.
-  const hasChoices = groups[1].length > 0 || groups[2].length > 0 || groups[3].length > 0;
-  const canEdit =
-    hasChoices && !!locked && locked.picks.some((p) => !hasStarted(findGame(schedule, p.team_abbr), now));
+  // Anyone on today's slate can be locked in at any time, including after
+  // their game has started (e.g. you picked earlier but only come back to
+  // lock in mid-game), so editing is open whenever there are players.
+  const hasChoices = allPlayers.length > 0;
+  const canEdit = hasChoices && !!locked;
 
   const modal = modalOpen && (
     <LockInPicksModal
       onClose={() => setModalOpen(false)}
       onLock={handleLock}
       groups={groups}
+      allPlayers={allPlayers}
       defaults={defaults}
       current={locked?.picks}
       schedule={schedule}
