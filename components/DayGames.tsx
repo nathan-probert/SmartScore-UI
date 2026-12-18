@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { supabase } from "@/lib/supabase";
+import { LineupStatus } from "@/components/LineupStatus";
 
 // One row of the Schedule-{prod|dev} table the backend pipeline publishes
 // each run (smartscore/utility.py put_schedule in the SmartScore repo).
@@ -87,6 +88,7 @@ export function DayGames() {
   return (
     <div className="flex flex-col items-center mt-8 px-4">
       <h2 className="text-lg md:text-xl font-bold text-primary">Today&apos;s Games</h2>
+      <LineupStatus date={games[0].date} games={games} />
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-3 w-full max-w-3xl">
         {games.map((game) => {
           const started = new Date(game.start_time_utc).getTime() <= now;
