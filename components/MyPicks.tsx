@@ -17,7 +17,7 @@ import {
   loadLockedPicks,
   pickStatus,
   saveLockedPicks,
-  scoreLine,
+  gameSummary,
 } from "@/lib/lockedPicks";
 
 interface MyPicksProps {
@@ -40,21 +40,6 @@ const STATUS_STYLES: Record<PickStatus["kind"], { badge: string; row: string; la
   out: { badge: "bg-red-700 text-white", row: "border-grey2 opacity-50", label: "No goal" },
   unknown: { badge: "bg-grey4 text-white", row: "border-grey2", label: "—" },
 };
-
-function statusDetail(status: PickStatus): string | null {
-  switch (status.kind) {
-    case "upcoming":
-      return status.start
-        ? new Date(status.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-        : null;
-    case "scored":
-    case "live":
-    case "out":
-      return scoreLine(status.live);
-    default:
-      return null;
-  }
-}
 
 export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   // The page only renders this after its client-side data load, so
@@ -137,6 +122,17 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
     return `Last refreshed ${hours} hr${hours > 1 ? "s" : ""} ago`;
   })();
 
+  // Manual refresh feedback: spin while reading (at least briefly, so a fast
+  // read still registers), then say "Checked" for a moment. The scores
+  // themselves only change when the backend job writes (every 10 min).
+  const [refreshState, setRefreshState] = useState<"idle" | "loading" | "done">("idle");
+  const handleManualRefresh = async () => {
+    setRefreshState("loading");
+    await Promise.all([refreshLive(), new Promise((r) => setTimeout(r, 700))]);
+    setRefreshState("done");
+    setTimeout(() => setRefreshState("idle"), 2000);
+  };
+
   const handleLock = (picks: LockedPick[]) => {
     setLocked(saveLockedPicks(picks, slateDate));
     setModalOpen(false);
@@ -162,6 +158,8 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       defaults={defaults}
       current={locked?.picks}
       schedule={schedule}
+      live={live}
+      now={now}
     />
   );
 
@@ -203,7 +201,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
         {locked.picks.map((pick, i) => {
           const status = statuses[i];
           const style = STATUS_STYLES[status.kind];
-          const detail = statusDetail(status);
+          const detail = gameSummary(pick.team_abbr, schedule, live, now);
           return (
             <li
               key={pick.tims}
@@ -233,13 +231,21 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       </ul>
 
       <div className="mt-2 flex items-center justify-between text-xs text-grey2">
-        <span>{anyStarted ? refreshedLabel : ""}</span>
+        <span>{anyStarted ? refreshedLabel : "Live updates start at puck drop"}</span>
         <span className="flex gap-3">
-          {anyStarted && (
-            <button type="button" className="text-link hover:underline" onClick={refreshLive}>
-              Refresh
-            </button>
-          )}
+          {/* Always offered once picks are locked, even before puck drop. */}
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-link hover:underline disabled:opacity-60 disabled:no-underline"
+            onClick={handleManualRefresh}
+            disabled={refreshState === "loading"}
+            aria-live="polite"
+          >
+            <span className={refreshState === "loading" ? "inline-block animate-spin" : "inline-block"} aria-hidden="true">
+              ↻
+            </span>
+            {refreshState === "loading" ? "Refreshing…" : refreshState === "done" ? "Checked" : "Refresh"}
+          </button>
           {canEdit && (
             <button type="button" className="text-link hover:underline" onClick={() => setModalOpen(true)}>
               Change picks
