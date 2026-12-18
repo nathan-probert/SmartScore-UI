@@ -71,9 +71,22 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
     [slateDate],
   );
 
+  // Picks locked before the backend started publishing team_abbr (or from a
+  // row that lacked it) can't be matched to a game. Fill the abbreviation in
+  // from today's Picks row for the same player, which carries it.
+  const picks = useMemo(
+    () =>
+      (locked?.picks || []).map((p) => {
+        if (p.team_abbr) return p;
+        const abbr = allPlayers.find((a) => Number(a.player_id) === Number(p.player_id))?.team_abbr;
+        return abbr ? { ...p, team_abbr: abbr.toUpperCase() } : p;
+      }),
+    [locked, allPlayers],
+  );
+
   const statuses = useMemo(
-    () => (locked?.picks || []).map((p) => pickStatus(p, schedule, live, now)),
-    [locked, schedule, live, now],
+    () => picks.map((p) => pickStatus(p, schedule, live, now)),
+    [picks, schedule, live, now],
   );
 
   // Keep polling while any locked pick can still change: game not over and
@@ -107,11 +120,11 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   // the locked picks' games), not when this page last polled.
   const lastRefreshed = useMemo(() => {
     const times = live
-      .filter((g) => locked?.picks.some((p) => p.team_abbr && (g.home_abbr === p.team_abbr || g.away_abbr === p.team_abbr)))
+      .filter((g) => picks.some((p) => p.team_abbr && (g.home_abbr === p.team_abbr || g.away_abbr === p.team_abbr)))
       .map((g) => (g.updated_at ? Date.parse(g.updated_at) : NaN))
       .filter((t) => !Number.isNaN(t));
     return times.length ? Math.max(...times) : null;
-  }, [live, locked]);
+  }, [live, picks]);
 
   const refreshedLabel = (() => {
     if (lastRefreshed == null) return "Waiting for first score update";
@@ -156,7 +169,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       groups={groups}
       allPlayers={allPlayers}
       defaults={defaults}
-      current={locked?.picks}
+      current={locked ? picks : undefined}
       schedule={schedule}
       live={live}
       now={now}
@@ -183,7 +196,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   const aliveCount = statuses.filter((s) => s.kind === "live" || s.kind === "upcoming").length;
   const summary =
     scoredCount > 0
-      ? `🚨 ${scoredCount} of ${locked.picks.length} scored!`
+      ? `🚨 ${scoredCount} of ${picks.length} scored!`
       : aliveCount > 0
         ? anyStarted
           ? `${aliveCount} still alive`
@@ -198,7 +211,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       </div>
 
       <ul className="mt-3 flex flex-col gap-2">
-        {locked.picks.map((pick, i) => {
+        {picks.map((pick, i) => {
           const status = statuses[i];
           const style = STATUS_STYLES[status.kind];
           const detail = gameSummary(pick.team_abbr, schedule, live, now);
