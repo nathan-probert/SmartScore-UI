@@ -9,6 +9,8 @@ export interface Player {
   stat: number;
   tims: number;
   team_name: string;
+  // NHL abbreviation ("TOR"); used to match a player to today's game
+  team_abbr?: string | null;
   tgpg: number;
   otga: number;
   Scored?: boolean;
