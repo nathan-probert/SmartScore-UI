@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { supabase } from "@/lib/supabase";
+import { LineupStatus } from "@/components/LineupStatus";
+import type { Player } from "@/components/Types";
 
 // One row of the Schedule-{prod|dev} table the backend pipeline publishes
 // each run (smartscore/utility.py put_schedule in the SmartScore repo).
@@ -40,7 +42,7 @@ function getTorontoDate(): string {
 // How often the "has this game started yet?" check refreshes while the page is open.
 const STARTED_REFRESH_MS = 30_000;
 
-export function DayGames() {
+export function DayGames({ players = [] }: { players?: Player[] }) {
   const [games, setGames] = useState<ScheduleGame[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const { theme } = useTheme();
@@ -87,6 +89,7 @@ export function DayGames() {
   return (
     <div className="flex flex-col items-center mt-8 px-4">
       <h2 className="text-lg md:text-xl font-bold text-primary">Today&apos;s Games</h2>
+      <LineupStatus games={games} players={players} />
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-3 w-full max-w-3xl">
         {games.map((game) => {
           const started = new Date(game.start_time_utc).getTime() <= now;
