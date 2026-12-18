@@ -66,7 +66,6 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
   const [schedule, setSchedule] = useState<ScheduleGame[]>([]);
   const [live, setLive] = useState<LiveGame[]>([]);
   const [now, setNow] = useState(() => Date.now());
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const { theme } = useTheme();
 
   // The slate these picks belong to: the Picks rows' date, or the saved
@@ -83,7 +82,6 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       fetchLiveGames(slateDate).then((games) => {
         setLive(games);
         setNow(Date.now());
-        setLastUpdated(new Date());
       }),
     [slateDate],
   );
@@ -112,6 +110,32 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [locked, stillActive, refreshLive]);
+
+  // Keep the "x min ago" label current between polls.
+  useEffect(() => {
+    if (!locked) return;
+    const tick = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(tick);
+  }, [locked]);
+
+  // When the backend last refreshed the scores (newest Live-Games write for
+  // the locked picks' games), not when this page last polled.
+  const lastRefreshed = useMemo(() => {
+    const times = live
+      .filter((g) => locked?.picks.some((p) => p.team_abbr && (g.home_abbr === p.team_abbr || g.away_abbr === p.team_abbr)))
+      .map((g) => (g.updated_at ? Date.parse(g.updated_at) : NaN))
+      .filter((t) => !Number.isNaN(t));
+    return times.length ? Math.max(...times) : null;
+  }, [live, locked]);
+
+  const refreshedLabel = (() => {
+    if (lastRefreshed == null) return "Waiting for first score update";
+    const minutes = Math.max(0, Math.floor((now - lastRefreshed) / 60_000));
+    if (minutes < 1) return "Last refreshed just now";
+    if (minutes < 60) return `Last refreshed ${minutes} min ago`;
+    const hours = Math.floor(minutes / 60);
+    return `Last refreshed ${hours} hr${hours > 1 ? "s" : ""} ago`;
+  })();
 
   const handleLock = (picks: LockedPick[]) => {
     setLocked(saveLockedPicks(picks, slateDate));
@@ -209,7 +233,7 @@ export function MyPicks({ groups, allPlayers, defaults }: MyPicksProps) {
       </ul>
 
       <div className="mt-2 flex items-center justify-between text-xs text-grey2">
-        <span>{lastUpdated && anyStarted ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</span>
+        <span>{anyStarted ? refreshedLabel : ""}</span>
         <span className="flex gap-3">
           {anyStarted && (
             <button type="button" className="text-link hover:underline" onClick={refreshLive}>
