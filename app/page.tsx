@@ -11,14 +11,7 @@ import { useTheme } from "next-themes";
 import { HistoryBar, HISTORY_SLOTS } from "@/components/HistoryBar";
 import { DayGames } from "@/components/DayGames";
 import { MyPicks } from "@/components/MyPicks";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
-
-
-const SUPABASE_URL = "https://ftbnnnytottxvgmjwlip.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0Ym5ubnl0b3R0eHZnbWp3bGlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDMwODE0OTAsImV4cCI6MjA1ODY1NzQ5MH0.bPs4H8KEJ4Akf81Uu5kD9xA0kZIMG1ZsVSlDDQDAmYs";
-
-// Initialize the Supabase client
-const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+import { supabase } from "@/lib/supabase";
 
 
 ChartJS.register(ArcElement, Tooltip, Legend);
