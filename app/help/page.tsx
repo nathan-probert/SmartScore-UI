@@ -31,7 +31,7 @@ export default function Help() {
         </ul>
       </nav>
 
-      <div id="section1" className="mb-16 scroll-mt-24">
+      <div id="section1" className="mb-16 scroll-mt-[calc(6rem+env(safe-area-inset-top))]">
         <h2 className="text-4xl font-semibold mb-2">What is SmartScore</h2>
         <p className="">
             &nbsp;&nbsp;&nbsp;&nbsp;
