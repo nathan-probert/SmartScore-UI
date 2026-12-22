@@ -41,25 +41,24 @@ body {
 /*
  * iOS standalone PWA: with viewport-fit=cover, the page extends under the
  * status bar, notch/Dynamic Island, and home indicator. Pad around them
- * so nothing is obscured or unreachable.
+ * so nothing is obscured or unreachable. The top inset is applied by the
+ * sticky Header, since body padding would scroll away with the page.
  */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   body {
-    padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
 
 @supports ((-webkit-touch-callout: none)) {
   html {
-    /* iOS WebKit doesn't expose display-mode reliably; pad standalone
-       iPhones by the status bar height, desktop Safari isn't affected
-       because env() for safe-area-inset-top is 0 there. */
+    /* iOS WebKit doesn't expose display-mode reliably; pad
+       standalone iPhones by the home indicator height, desktop Safari isn't
+       affected because env() for safe-area-inset-bottom is 0 there. */
     background-color: var(--bg);
   }
 
   body {
-    padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
